@@ -16,8 +16,8 @@ Android version of my-ios-app-template. No Android Studio needed: push to `main`
 
 ## Builds
 
-- `main`: syntax-checks `inject.js`, builds, lints, publishes a release
-- Any other branch or PR: same checks and build, no release. The APK is in the run's **test-apk** artifact.
+- `main`: syntax-checks `inject.js`, builds, publishes a release (no lint: the branch build already linted the same commit)
+- Any other branch or PR: syntax check, build and lint, no release. The APK is in the run's **test-apk** artifact.
 
 ## What it does
 
