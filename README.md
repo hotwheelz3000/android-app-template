@@ -14,6 +14,10 @@ Android version of my-ios-app-template. No Android Studio needed: push to `main`
 4. Push. The direct APK link shows in the Actions run summary.
 5. In this README, replace `REPO` in the Obtainium link below with the new repo's name.
 
+## Claude skills
+
+`.claude/skills/` has design and accessibility skills: `design-brief`, `information-architecture`, `design-tokens`, `ui-ux-pro-max` (palettes, fonts, UX rules), `web-design-guidelines` (UI review) and the `accessibility-*` skills. Sources and licenses: `.claude/skills/THIRD_PARTY_SKILLS.md`.
+
 ## Builds
 
 - `main`: syntax-checks `inject.js`, builds, publishes a release (no lint: the branch build already linted the same commit)
