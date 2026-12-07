@@ -16,7 +16,7 @@ Android version of my-ios-app-template. No Android Studio needed: push to `main`
 
 ## Claude skills
 
-`.claude/skills/` has design and accessibility skills: `design-brief`, `information-architecture`, `design-tokens`, `ui-ux-pro-max` (palettes, fonts, UX rules), `web-design-guidelines` (UI review) and the `accessibility-*` skills. Sources and licenses: `.claude/skills/THIRD_PARTY_SKILLS.md`.
+`.claude/skills/` has design and accessibility skills: `design-brief`, `information-architecture`, `design-tokens`, `ui-ux-pro-max` (palettes, fonts, UX rules), `web-design-guidelines` (UI review), `mobile-app-ui-design`, the `accessibility-*` skills, plus `humanizer` (de-AI text) and `handoff` (carry a long chat into a new one). Sources and licenses: `.claude/skills/THIRD_PARTY_SKILLS.md`.
 
 ## Builds
 

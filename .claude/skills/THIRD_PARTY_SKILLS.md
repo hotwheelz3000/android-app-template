@@ -10,8 +10,11 @@ ui-ux-pro-max's `scripts/tests/` folder left out. Nothing else was changed.
 | `accessibility-scan/`, `accessibility-inspect/`, `accessibility-audit/`, `accessibility-fix/`, `accessibility-diff/`, `shared/` | https://github.com/accesslint/claude-marketplace | 87d9349 | MIT (AccessLint) |
 | `ui-ux-pro-max/` | https://github.com/nextlevelbuilder/ui-ux-pro-max-skill | 10c9400 | MIT (Next Level Builder), see `ui-ux-pro-max/LICENSE` |
 | `design-brief/`, `information-architecture/`, `design-tokens/` | https://github.com/julianoczkowski/designer-skills | c259656 | Apache 2.0 (Julian Oczkowski), see each folder's `LICENSE` |
+| `mobile-app-ui-design/` | https://github.com/ceorkm/mobile-app-ui-design | 0ad61f0 | MIT (ceorkm) |
+| `humanizer/` | https://github.com/blader/humanizer | a32f244 | MIT (Siqi Chen) |
+| `handoff/` | https://github.com/mattpocock/skills | 3e16bfa | MIT (Matt Pocock) |
 
-The MIT licenses for the Vercel and AccessLint skills are stated in those repos' READMEs and
+The MIT licenses for the Vercel, AccessLint and mobile-app-ui-design skills are stated in those repos' READMEs and
 plugin files. Both say the software may be used, copied, modified and redistributed, provided
 the copyright notice and license are kept.
 
