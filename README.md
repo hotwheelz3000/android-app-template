@@ -16,12 +16,39 @@ Android version of my-ios-app-template. No Android Studio needed: push to `main`
 
 ## Claude skills
 
-`.claude/skills/` has design and accessibility skills: `design-brief`, `information-architecture`, `design-tokens`, `ui-ux-pro-max` (palettes, fonts, UX rules), `web-design-guidelines` (UI review), `mobile-app-ui-design`, the `accessibility-*` skills, plus `humanizer` (de-AI text) and `handoff` (carry a long chat into a new one). Sources and licenses: `.claude/skills/THIRD_PARTY_SKILLS.md`.
+`.claude/skills/` has design and accessibility skills: `design-brief`, `information-architecture`, `design-tokens`, `ui-ux-pro-max` (palettes, fonts, UX rules), `web-design-guidelines` (UI review), `mobile-app-ui-design`, the `accessibility-*` skills, `rust-core` (Rust in this app), plus `humanizer` (de-AI text) and `handoff` (carry a long chat into a new one). Sources and licenses: `.claude/skills/THIRD_PARTY_SKILLS.md`.
 
 ## Builds
 
 - `main`: syntax-checks `inject.js`, builds, publishes a release (no lint: the branch build already linted the same commit)
-- Any other branch or PR: syntax check, build and lint, no release. The APK is in the run's **test-apk** artifact.
+- Any other branch: syntax check, build and lint, no release. The APK is in the run's **test-apk** artifact.
+
+## Rust core (rust/)
+
+`rust/` is a Rust library the app can call for fast or shared logic. iPhone apps from `my-ios-app-template` have the same `rust/` folder, so the Android and iPhone versions of an app can share one copy: copy `rust/` between the two repos to keep them in sync.
+
+Add a function in `rust/src/lib.rs`:
+
+```rust
+#[uniffi::export]
+pub fn add(a: i32, b: i32) -> i32 {
+    a + b
+}
+```
+
+Then call it from Kotlin:
+
+```kotlin
+import com.hotwheelz3000.core.add
+
+val sum = add(2, 3)
+```
+
+The workflow runs the Rust tests and Clippy, builds the arm64 `.so` and writes the Kotlin bindings into `app/build/rust` (not committed). Rust packages go in `rust/Cargo.toml`. An app that doesn't need Rust can delete `rust/`; it then builds without it (`app/src/norust`). The Claude skill `.claude/skills/rust-core` has the details.
+
+## Build speed
+
+Gradle, Rust and their downloads are cached, so later builds only recompile what changed. Pushes that only change a README or `.claude/` don't build, and Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Actions, Gradle and Rust updates.
 
 ## What it does
 

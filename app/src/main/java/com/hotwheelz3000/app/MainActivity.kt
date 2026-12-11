@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Proves the Rust core is linked. Remove once the app calls it for real.
+        RustCore.version()?.let { Log.i("RustCore", it) }
         // Light status/nav bar icons on the dark background
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false

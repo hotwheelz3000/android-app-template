@@ -20,6 +20,13 @@ val repo = System.getenv("GITHUB_REPOSITORY") ?: ""
 val updateUrl = if (repo.isNotEmpty())
     "https://github.com/$repo/releases/latest/download/update.json" else ""
 
+// Rust core (../rust). The workflow builds it into app/build/rust (the .so and
+// its Kotlin bindings) before Gradle runs. Without rust/ (or before that build)
+// the app uses src/norust, where RustCore.version() returns null.
+val rustOut = layout.buildDirectory.dir("rust").get().asFile
+val hasRust = rootProject.file("rust/Cargo.toml").exists() &&
+    rustOut.resolve("kotlin").exists()
+
 android {
     namespace = "com.hotwheelz3000.app"
     compileSdk = 37
@@ -62,6 +69,18 @@ android {
         resValues = true
     }
 
+    sourceSets {
+        getByName("main") {
+            if (hasRust) {
+                java.srcDir(rustOut.resolve("kotlin"))
+                java.srcDir("src/rust/java")
+                jniLibs.srcDir(rustOut.resolve("jniLibs"))
+            } else {
+                java.srcDir("src/norust/java")
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -78,4 +97,6 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.13.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
+    // The Rust core's Kotlin bindings call the .so through JNA.
+    if (hasRust) implementation("net.java.dev.jna:jna:5.17.0@aar")
 }
