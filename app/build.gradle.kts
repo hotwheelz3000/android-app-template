@@ -72,11 +72,11 @@ android {
     sourceSets {
         getByName("main") {
             if (hasRust) {
-                java.srcDir(rustOut.resolve("kotlin"))
-                java.srcDir("src/rust/java")
+                kotlin.srcDir(rustOut.resolve("kotlin"))
+                kotlin.srcDir("src/rust/java")
                 jniLibs.srcDir(rustOut.resolve("jniLibs"))
             } else {
-                java.srcDir("src/norust/java")
+                kotlin.srcDir("src/norust/java")
             }
         }
     }
