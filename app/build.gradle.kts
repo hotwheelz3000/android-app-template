@@ -98,5 +98,5 @@ dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
     // The Rust core's Kotlin bindings call the .so through JNA.
-    if (hasRust) implementation("net.java.dev.jna:jna:5.17.0@aar")
+    if (hasRust) implementation("net.java.dev.jna:jna:5.19.1@aar")
 }
