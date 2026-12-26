@@ -68,7 +68,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       # The Rust steps only run once the app's code uses it (RustCore, or an import from
       # com.hotwheelz3000.core).
