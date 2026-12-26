@@ -20,8 +20,8 @@ Android version of my-ios-app-template. No Android Studio needed: push to `main`
 
 ## Builds
 
-- `main`: syntax-checks `inject.js`, builds, publishes a release (no lint: the branch build already linted the same commit)
-- Any other branch: syntax check, build and lint, no release. The APK is in the run's **test-apk** artifact.
+- Any branch: syntax-checks `inject.js`, builds and lints, no release. The APK is in the run's **test-apk** artifact.
+- `main`: publishes the APK its branch already built and tested, as a new release (old ones stay up). Push to a branch first, then fast-forward `main` to it (`git merge --ff-only <branch>`). A push straight to `main`, or a merge that makes a new commit, is built on `main` instead.
 
 ## Rust core (rust/)
 
@@ -44,11 +44,11 @@ import com.hotwheelz3000.core.add
 val sum = add(2, 3)
 ```
 
-The workflow runs the Rust tests and Clippy, builds the arm64 `.so` and writes the Kotlin bindings into `app/build/rust` (not committed). Rust packages go in `rust/Cargo.toml`. An app that doesn't need Rust can delete `rust/`; it then builds without it (`app/src/norust`). The Claude skill `.claude/skills/rust-core` has the details.
+The Rust steps are skipped until code in `app/src/main` uses `RustCore` or imports from `com.hotwheelz3000.core`, so an app that doesn't use Rust doesn't wait for it. After that, the workflow runs the Rust tests and Clippy, builds the arm64 `.so` and writes the Kotlin bindings into `app/build/rust` (not committed). Rust packages go in `rust/Cargo.toml`. An app that doesn't need Rust can delete `rust/`; it then builds without it (`app/src/norust`). The Claude skill `.claude/skills/rust-core` has the details.
 
 ## Build speed
 
-Gradle, Rust and their downloads are cached, so later builds only recompile what changed. Pushes that only change a README or `.claude/` don't build, and Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Actions, Gradle and Rust updates.
+Gradle, Rust and their downloads are cached, so later builds only recompile what changed. Pushes that only change a README or `.claude/` don't build, and Dependabot (`.github/dependabot.yml`) opens weekly pull requests for Actions, Gradle and Rust updates. New branches start from `main`'s caches; if they get slow after an update, run the workflow by hand on `main` (**Actions → Build APK → Run workflow**) to refresh them.
 
 ## What it does
 
@@ -61,7 +61,7 @@ Gradle, Rust and their downloads are cached, so later builds only recompile what
 ## APK names
 
 - First build of a version: `MyApp-1.0.apk`
-- Later builds: `MyApp-1.0-12.apk` (12 = build number)
+- Later builds: `MyApp-1.0-12.apk` (12 = build number, which goes up with every build, including branch builds)
 
 ## Installing
 

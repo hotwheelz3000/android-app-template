@@ -1,9 +1,12 @@
 name: Build APK
 
-# main: test, build, release
-# other branches: test and build only (no release)
-# Dependabot branches don't build (they open PRs instead). Pushes that only
-# change a README or Claude skills don't build either.
+# Every branch is built, checked and linted, and keeps its APK as a run artifact.
+# When that commit reaches main, the same tested APK is published as a release. If
+# main gets a commit that has no finished branch build, it's built on main first.
+#
+# Dependabot branches don't build (they open PRs instead). Pushes that only change a
+# README or Claude skills don't build either. "Run workflow" on main always builds
+# and releases, which also refreshes the caches that new branches start from.
 on:
   push:
     branches: ['**', '!dependabot/**']
@@ -13,7 +16,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write # releases
+  actions: read # the branch build's files
 
 # A newer push to the same branch cancels the older run. Runs on main are never
 # cancelled, so a release is never left half made.
@@ -22,7 +26,36 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # On main: looks for a finished branch build of this exact commit.
+  find:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.find.outputs.run }}
+    steps:
+      - name: Find the tested build
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions"
+          runs=$(gh api "$api/workflows/build.yml/runs?head_sha=$GITHUB_SHA&status=success&event=push" \
+            --jq '.workflow_runs[] | select(.head_branch != "main") | .id') || runs=""
+          for run in $runs; do
+            ready=$(gh api "$api/runs/$run/artifacts" \
+              --jq '[.artifacts[] | select(.expired == false) | .name] | index("release-info") != null') || ready=false
+            if [ "$ready" = "true" ]; then
+              echo "run=$run" >> "$GITHUB_OUTPUT"
+              echo "Using the APK from run $run"
+              exit 0
+            fi
+          done
+          echo "No branch build of this commit, so main builds it."
+
   build:
+    needs: find
+    # Runs on branches (where "find" is skipped), and on main when nothing was found.
+    if: ${{ !cancelled() && needs.find.outputs.run == '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -37,10 +70,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
-      # Rust core (rust/), only when the repo has one. Cached, so later builds only
+      # The Rust steps only run once the app's code uses it (RustCore, or an import from
+      # com.hotwheelz3000.core).
+      - name: Read app settings
+        id: app
+        run: |
+          NAME=$(grep -oP 'val appName = "\K[^"]+' app/build.gradle.kts | tr -d ' ')
+          VERSION=$(grep -oP 'val appVersion = "\K[^"]+' app/build.gradle.kts)
+          RUST=false
+          if [ -f rust/Cargo.toml ] && grep -rqE 'com\.hotwheelz3000\.core|RustCore\.' app/src/main; then RUST=true; fi
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "rust=$RUST" >> "$GITHUB_OUTPUT"
+          echo "$NAME $VERSION, Rust: $RUST"
+
+      # Rust core (rust/), only when the app uses it. Cached, so later builds only
       # recompile what changed.
       - name: Cache Rust build
-        if: hashFiles('rust/Cargo.toml') != ''
+        if: steps.app.outputs.rust == 'true'
         uses: actions/cache@v6
         with:
           path: |
@@ -57,7 +104,7 @@ jobs:
       # Tests and Clippy first (a Rust mistake fails here with a clear error), then
       # the arm64 .so and its Kotlin bindings, into app/build/rust for Gradle.
       - name: Build Rust core
-        if: hashFiles('rust/Cargo.toml') != ''
+        if: steps.app.outputs.rust == 'true'
         working-directory: rust
         env:
           CARGO_TERM_COLOR: always
@@ -77,26 +124,11 @@ jobs:
             --language kotlin --no-format --out-dir ../app/build/rust/kotlin
           ls -R ../app/build/rust
 
-      - name: Read app settings
-        id: app
-        run: |
-          NAME=$(grep -oP 'val appName = "\K[^"]+' app/build.gradle.kts | tr -d ' ')
-          VERSION=$(grep -oP 'val appVersion = "\K[^"]+' app/build.gradle.kts)
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
       - name: Build
         env:
           BUILD_NUMBER: ${{ github.run_number }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        # Lint runs on branches and PRs. main skips it: a fast-forward merge puts
-        # on main the same commit the branch build already linted.
-        run: |
-          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            ./gradlew assembleRelease --stacktrace
-          else
-            ./gradlew assembleRelease lintRelease --stacktrace
-          fi
+        run: ./gradlew assembleRelease lintRelease --stacktrace
 
       - name: Upload lint report
         if: always()
@@ -106,43 +138,73 @@ jobs:
           path: app/build/reports/lint-results-release.html
           if-no-files-found: ignore
 
-      - name: Upload test APK (branches only)
-        if: github.ref != 'refs/heads/main'
+      - name: Upload test APK
         uses: actions/upload-artifact@v7
         with:
           name: test-apk
           path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
 
-      - name: Name the APK
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        id: apk
+      # What publishing needs to know about this APK.
+      - name: Write release info
         env:
-          GH_TOKEN: ${{ github.token }}
           NAME: ${{ steps.app.outputs.name }}
           VERSION: ${{ steps.app.outputs.version }}
           BUILD: ${{ github.run_number }}
         run: |
-          # First build of a new version: App-1.0.apk, tag v1.0
-          # Later builds:                 App-1.0-12.apk, tag v1.0-12
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            FILE="$NAME-$VERSION-$BUILD.apk"; TAG="v$VERSION-$BUILD"
-          else
-            FILE="$NAME-$VERSION.apk"; TAG="v$VERSION"
-          fi
-          cp app/build/outputs/apk/release/app-release.apk "$FILE"
-          URL="https://github.com/${{ github.repository }}/releases/download/$TAG/$FILE"
-          # update.json is what the app checks on launch
-          printf '{"versionCode":%s,"versionName":"%s","url":"%s"}\n' "$BUILD" "$VERSION" "$URL" > update.json
-          echo "file=$FILE" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          mkdir -p release-info
+          echo "$NAME" > release-info/name.txt
+          echo "$VERSION" > release-info/version.txt
+          echo "$BUILD" > release-info/build.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-info
+          path: release-info
+          if-no-files-found: error
+
+  # Main only: gives the APK its own release. Older releases are never removed.
+  publish:
+    needs: [find, build]
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && (needs.find.outputs.run != '' || needs.build.result == 'success') }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the tested APK
+        env:
+          run: ${{ needs.find.outputs.run || github.run_id }}
+        run: |
+          gh run download "$run" --name test-apk --dir test-apk
+          gh run download "$run" --name release-info --dir release-info
 
       - name: Release
-        if: steps.apk.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.apk.outputs.tag }}" "${{ steps.apk.outputs.file }}" update.json \
-            --title "${{ steps.apk.outputs.tag }}" --notes "Build ${{ github.run_number }}" --latest
+          NAME=$(cat release-info/name.txt)
+          VERSION=$(cat release-info/version.txt)
+          BUILD=$(cat release-info/build.txt)
+          # First build of a new version: App-1.0.apk, tag v1.0
+          # Later builds:                 App-1.0-12.apk, tag v1.0-12
+          # (A re-run finds the release it already made for this commit.)
+          first=$(gh release view "v$VERSION" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)
+          if [ -z "$first" ] || [ "$first" = "$GITHUB_SHA" ]; then
+            FILE="$NAME-$VERSION.apk"; TAG="v$VERSION"
+          else
+            FILE="$NAME-$VERSION-$BUILD.apk"; TAG="v$VERSION-$BUILD"
+          fi
+          cp test-apk/app-release.apk "$FILE"
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$FILE"
+          # update.json is what the app checks on launch
+          printf '{"versionCode":%s,"versionName":"%s","url":"%s"}\n' "$BUILD" "$VERSION" "$URL" > update.json
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" update.json --clobber
+          else
+            gh release create "$TAG" "$FILE" update.json --target "$GITHUB_SHA" \
+              --title "$TAG" --notes "Build $BUILD" --latest
+          fi
+          gh release edit "$TAG" --draft=false --latest
           echo "### Download" >> "$GITHUB_STEP_SUMMARY"
-          echo "${{ steps.apk.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "$URL" >> "$GITHUB_STEP_SUMMARY"

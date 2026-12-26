@@ -7,7 +7,7 @@ description: Use when adding or changing Rust code in this app's rust/ folder (t
 
 `rust/` is a Rust library (`app_core`) linked into the app as an arm64 .so. UniFFI writes the Kotlin bindings, so Kotlin calls Rust like normal Kotlin. The iOS template (my-ios-app-template) has the same `rust/` folder; the Android and iPhone versions of one app share logic by copying `rust/` between their repos.
 
-## How it builds (Build APK workflow, only when rust/Cargo.toml exists)
+## How it builds (Build APK workflow, only once code in app/src/main uses `RustCore` or imports from `com.hotwheelz3000.core`)
 1. `cargo clippy -- -D warnings` and `cargo test`: a Rust mistake fails here.
 2. `cargo ndk -t arm64-v8a --platform 26 rustc --release --crate-type cdylib` -> `libapp_core.so`, copied to `app/build/rust/jniLibs/arm64-v8a/`.
 3. `uniffi-bindgen generate --library <that .so> --language kotlin` -> `app/build/rust/kotlin/com/hotwheelz3000/core/app_core.kt` (build output, never edit or commit it).
@@ -45,4 +45,4 @@ Read `/tmp/gen/com/hotwheelz3000/core/app_core.kt` to see the exact Kotlin names
 ## Keep in mind
 - Release profile uses LTO and `panic = "abort"`: small and fast. Keep `strip = "debuginfo"`: uniffi-bindgen reads its metadata from the library's symbols.
 - The module names (AppCore / AppCoreFFI, Kotlin package com.hotwheelz3000.core) come from `rust/uniffi.toml`; changing the Kotlin package means changing `RustCore.kt` imports too.
-- Remove the `RustCore.version()` log line in MainActivity once the app really calls Rust.
+- The Rust steps turn on by themselves when code in app/src/main uses `RustCore.` or `com.hotwheelz3000.core`.

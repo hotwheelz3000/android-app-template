@@ -21,7 +21,7 @@ val updateUrl = if (repo.isNotEmpty())
     "https://github.com/$repo/releases/latest/download/update.json" else ""
 
 // Rust core (../rust). The workflow builds it into app/build/rust (the .so and
-// its Kotlin bindings) before Gradle runs. Without rust/ (or before that build)
+// its Kotlin bindings) before Gradle runs. Without rust/ (or when the app does not use it)
 // the app uses src/norust, where RustCore.version() returns null.
 val rustOut = layout.buildDirectory.dir("rust").get().asFile
 val hasRust = rootProject.file("rust/Cargo.toml").exists() &&
